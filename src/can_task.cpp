@@ -232,7 +232,7 @@ void canTask(void *arg)
                  (int)g_dialState, v.frontMph, v.rearMph, v.tpsPct,
                  (double)g_slipLockPct, (double)g_targetTicks,
                  (long)g_encoderTicks,
-                 (double)fabsf(currentReadFilteredAmps()),
+                 (double)fabsf(currentLastFilteredAmps()),
                  (v.stale ? " STALE" : ""),
                  (g_fault == SYS_OK ? "" : " FAULT!"));
         }

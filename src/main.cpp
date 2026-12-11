@@ -36,6 +36,8 @@ float currentReadAmps(void)
     return mv / ACS_SENSITIVITY_MV_A;
 }
 
+static volatile float s_lastFilteredAmps = 0.0f;
+
 float currentReadFilteredAmps(void)
 {
     static float          ring[CURRENT_FILTER_TAPS];
@@ -45,15 +47,28 @@ float currentReadFilteredAmps(void)
     float sum = 0.0f;
     uint8_t n;
 
+    /* Sample OUTSIDE the spinlock: analogRead() goes through the ADC
+     * driver's own locking and must not run with interrupts masked.   */
+    const float sample = currentReadAmps();
+
     portENTER_CRITICAL(&filterMux);
-    ring[idx] = currentReadAmps();
+    ring[idx] = sample;
     idx = (uint8_t)((idx + 1) % CURRENT_FILTER_TAPS);
     if (filled < CURRENT_FILTER_TAPS) filled++;
     for (uint8_t i = 0; i < filled; i++) sum += ring[i];
     n = filled;
     portEXIT_CRITICAL(&filterMux);
 
-    return sum / (float)n;
+    const float avg = sum / (float)n;
+    s_lastFilteredAmps = avg;
+    return avg;
+}
+
+/* Last filtered value, without taking a new sample. For telemetry, so
+ * printing doesn't feed extra samples into the overcurrent filter.     */
+float currentLastFilteredAmps(void)
+{
+    return s_lastFilteredAmps;
 }
 
 void currentCalibrateZero(void)
