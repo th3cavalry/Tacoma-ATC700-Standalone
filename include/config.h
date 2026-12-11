@@ -255,12 +255,16 @@ typedef enum {
 typedef enum {
     SYS_OK = 0,
     SYS_FAULT_HOMING,        /* couldn't find the stop -> limp: no drive */
-    SYS_FAULT_OVERCURRENT,   /* OC trip; auto-recover after cooldown     */
+    SYS_FAULT_OVERCURRENT,   /* OC trip; auto-recover after cooldown,
+                                latches off after OC_MAX_TRIPS          */
     SYS_FAULT_CAN_STALE,     /* no bus data; sport mode -> base preload  */
-    SYS_FAULT_ENCODER,       /* implausible tick jump                    */
+    SYS_FAULT_ENCODER,       /* implausible tick jump; latches motor off
+                                until power cycle (position is lost)    */
 } SystemFault_t;
 
 #define OC_RECOVER_MS           2000   /* wait after an OC trip          */
+#define OC_MAX_TRIPS            3      /* [CALIBRATE] trips per power cycle
+                                          before the driver latches off  */
 
 /* Encoder plausibility: one 10 ms loop should never see this many edge
  * counts from a healthy hall signal; more => bad sensor/wire.          */

@@ -70,5 +70,6 @@ void  canTask(void *arg);           /* core 0: bus sniffer + dial scan  */
 void  currentCalibrateZero(void);   /* run once with motor OFF          */
 float currentReadAmps(void);        /* one sample, signed; polarity is arbitrary */
 float currentReadFilteredAmps(void);/* moving average CURRENT_FILTER_TAPS */
+float currentLastFilteredAmps(void);/* last average, no new sample (telemetry) */
 
 #endif /* TACS_GLOBALS_H */

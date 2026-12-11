@@ -239,24 +239,43 @@ static float pidCompute(float targetTicks, float actualTicks)
  * Faults raised here
  * ===================================================================== */
 static uint32_t ocTripUntilMs = 0;
+static uint8_t  ocTripCount   = 0;
+
+/* Hard latch: once set, the driver stays off until a power cycle.
+ * Only the motor task writes it.                                       */
+static bool s_latchedOff = false;
+
+static void latchOff(SystemFault_t why)
+{
+    motorEnable(false);
+    s_latchedOff = true;
+    g_fault = why;
+    LOGF("[FAULT] %d latched — motor disabled until power cycle\n", (int)why);
+}
 
 static bool overcurrentCheck(uint32_t nowMs)
 {
-    static uint32_t ocSince = 0;
+    static bool     ocActive = false;
+    static uint32_t ocSince  = 0;
     const float amps = fabsf(currentReadFilteredAmps());
     if (amps > OC_SHUTDOWN_AMPS) {
-        if (ocSince == 0) ocSince = nowMs;
+        if (!ocActive) { ocActive = true; ocSince = nowMs; }
         if (nowMs - ocSince >= OC_SHUTDOWN_MS) {
+            ocActive = false;
+            if (++ocTripCount >= OC_MAX_TRIPS) {
+                LOGF("[OC] %.1f A trip %d/%d\n", amps, ocTripCount, OC_MAX_TRIPS);
+                latchOff(SYS_FAULT_OVERCURRENT);
+                return true;
+            }
             motorEnable(false);
             ocTripUntilMs = nowMs + OC_RECOVER_MS;
             g_fault = SYS_FAULT_OVERCURRENT;
-            LOGF("[OC] %.1f A trip — driver off %d ms\n",
-                 amps, OC_RECOVER_MS);
-            ocSince = 0;
+            LOGF("[OC] %.1f A trip %d/%d — driver off %d ms\n",
+                 amps, ocTripCount, OC_MAX_TRIPS, OC_RECOVER_MS);
             return true;
         }
     } else {
-        ocSince = 0;
+        ocActive = false;
     }
     return false;
 }
@@ -277,7 +296,7 @@ void motorTask(void *arg)
         vTaskDelayUntil(&lastWake, period);
 
         /* Never touch the driver unless homing succeeded. */
-        if (!g_homed) { motorEnable(false); continue; }
+        if (!g_homed || s_latchedOff) { motorEnable(false); continue; }
 
         const uint32_t nowMs = millis();
 
@@ -291,10 +310,10 @@ void motorTask(void *arg)
 
         /* --- Encoder plausibility ------------------------------------- */
         if (abs((int)(ticks - lastTicks)) > ENC_JUMP_FAULT_TICKS) {
-            g_fault = SYS_FAULT_ENCODER;
-            motorDrive(0);
-            lastTicks = ticks;
-            continue;   /* sensor is lying — don't act on it this loop */
+            /* Sensor is lying, so the homed zero can't be trusted any
+             * more. Stop for good rather than drive on a bad position. */
+            latchOff(SYS_FAULT_ENCODER);
+            continue;
         }
         lastTicks = ticks;
 
