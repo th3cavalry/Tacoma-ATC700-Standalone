@@ -113,6 +113,8 @@ Serial telemetry (4 Hz):
 [T] dial=1 F=34.2 R=36.9 TPS= 42% lock= 36.4% tgt=  437 enc=  441 I= 0.8A
 ```
 
+**BMW-side pinouts:** [docs/e70-transfer-box-wiring.md](docs/e70-transfer-box-wiring.md). Read it before wiring the actuator or choosing a fuse.
+
 ## Calibration checklist (before ANY road use)
 
 Work these in order. Values go into `include/config.h`.
